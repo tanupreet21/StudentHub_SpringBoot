@@ -1,0 +1,5 @@
+rootProject.name = 'student-wellness-hub-test'
+
+include 'event-service'
+include 'goal-tracking-service'
+include 'wellness-resource-service'

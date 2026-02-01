@@ -1,0 +1,77 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '3.5.6'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.gbc'
+version = '0.0.1-SNAPSHOT'
+description = 'goal-tracking-service'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+configurations {
+	compileOnly {
+		extendsFrom annotationProcessor
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.springframework.boot:spring-boot-starter-data-mongodb'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	compileOnly 'org.projectlombok:lombok'
+	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+	annotationProcessor 'org.projectlombok:lombok'
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    implementation 'org.apache.httpcomponents.client5:httpclient5'
+
+    // Swagger / OpenAPI (Springdoc)
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:2.7.0'
+
+
+    // Resilience4J Circuit Breaker
+   // implementation 'org.springframework.cloud:spring-cloud-starter-circuitbreaker-resilience4j:3.3.0'
+
+    // Prometheus metrics
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+
+    implementation 'io.github.resilience4j:resilience4j-micrometer'
+
+    // AOP needed for @CircuitBreaker to work
+    implementation 'org.springframework.boot:spring-boot-starter-aop'
+
+    // Resilience4j Spring Boot 3 starter
+    implementation 'io.github.resilience4j:resilience4j-spring-boot3:2.3.0'
+
+	// Kafka
+	implementation 'org.springframework.kafka:spring-kafka'
+	testImplementation 'org.springframework.kafka:spring-kafka-test'
+
+
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+	testImplementation 'org.testcontainers:junit-jupiter'
+	testImplementation 'org.testcontainers:mongodb'
+
+	// Add here
+	testImplementation 'com.github.tomakehurst:wiremock-jre8:2.35.1'
+
+
+
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}

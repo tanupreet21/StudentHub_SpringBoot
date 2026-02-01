@@ -1,0 +1,55 @@
+server:
+  port: 8085
+
+spring:
+  data:
+    mongodb:
+      uri: mongodb://127.0.0.1:27018/goalsdb
+
+  cloud:
+    compatibility-verifier:
+      enabled: false
+
+
+management:
+  health:
+    circuitbreakers:
+      enabled: true
+
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+
+  endpoint:
+    health:
+      show-details: always
+
+# ----------- RESILIENCE4J -----------
+
+resilience4j:
+
+  circuitbreaker:
+    instances:
+      wellnessResourceCB:
+        registerHealthIndicator: true
+        event-consumer-buffer-size: 10
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 5s
+        permittedNumberOfCallsInHalfOpenState: 2
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        minimumNumberOfCalls: 3
+        recordExceptions:
+          - java.net.SocketTimeoutException
+          - java.net.ConnectException
+          - org.springframework.web.client.ResourceAccessException
+          - org.springframework.web.client.HttpServerErrorException
+          - org.springframework.web.client.HttpClientErrorException
+
+
+# ----------- WELLNESS SERVICE URL -----------
+
+wellness:
+  base-url: ${WELLNESS_BASE_URL:http://localhost:9090}

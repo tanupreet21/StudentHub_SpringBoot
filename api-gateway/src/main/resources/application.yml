@@ -1,0 +1,134 @@
+server:
+  port: 9000
+
+spring:
+  application:
+    name: api-gateway
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+
+# DISABLED YAML ROUTES (Using Java Routes instead)
+#  cloud:
+#    gateway:
+#      mvc:
+#        routes:
+#          - id: goal-tracking-service
+#            uri: http://goal-tracking-service:8085
+#            predicates:
+#              - Path=/goals/**
+#            filters:
+#              - RemoveRequestHeader=Cookie
+#
+#          - id: event-service
+#            uri: http://event-service:8082
+#            predicates:
+#              - Path=/events/**
+#            filters:
+#              - RemoveRequestHeader=Cookie
+#
+#          - id: wellness-resource-service
+#            uri: http://wellness-resource-service:9090
+#            predicates:
+#              - Path=/api/resource/**
+#            filters:
+#              - RemoveRequestHeader=Cookie
+
+service:
+  goal-tracking-url: http://goal-tracking-service:8085
+  event-url: http://event-service:8082
+  wellness-url: http://wellness-resource-service:9090
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui
+    urls:
+      - name: Goal Tracking Service
+        url: /aggregate/goal-tracking-service/v3/api-docs
+      - name: Event Service
+        url: /aggregate/event-service/v3/api-docs
+      - name: Wellness Resource Service
+        url: /aggregate/wellness-resource-service/v3/api-docs
+  api-docs:
+    path: /api-docs
+
+eureka:
+  client:
+    enabled: false
+
+
+# =======================
+# ACTUATOR
+# =======================
+management:
+  health:
+    circuitbreakers:
+      enabled: true
+
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+
+  endpoint:
+    health:
+      show-details: always
+
+
+# =======================
+# RESILIENCE4J
+# =======================
+resilience4j:
+  circuitbreaker:
+
+    # Defaults (used by all breakers)
+    configs:
+      default:
+        registerHealthIndicator: true
+        event-consumer-buffer-size: 10
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 5s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        minimum-number-of-calls: 5
+
+    # Instances (must match names from Routes.java)
+    instances:
+
+      # Swagger
+      goalServiceSwaggerRouteCircuitBreaker:
+        baseConfig: default
+
+      eventServiceSwaggerRouteCircuitBreaker:
+        baseConfig: default
+
+      wellnessServiceSwaggerRouteCircuitBreaker:
+        baseConfig: default
+
+
+      # APIs
+      goalApiCircuitBreaker:
+        baseConfig: default
+
+      eventApiCircuitBreaker:
+        baseConfig: default
+
+      wellnessApiCircuitBreaker:
+        baseConfig: default
+
+
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 3s
+
+
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 2s

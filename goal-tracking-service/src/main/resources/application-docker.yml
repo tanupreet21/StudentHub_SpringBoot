@@ -1,0 +1,78 @@
+﻿server:
+  port: 8085
+
+spring:
+  data:
+    mongodb:
+      uri: mongodb://mongo:27017/goalsdb
+
+  cloud:
+     compatibility-verifier:
+      enabled: false     # turn off
+
+  kafka:
+    bootstrap-servers: kafka:9092
+    template:
+      default-topic: goal-completed-events
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    properties:
+      schema.registry.url: http://schema-registry:8081
+
+app:
+  goal-completed-topic: goal-completed-events
+
+management:
+  health:
+    circuitbreakers:
+      enabled: true
+
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus    # metrics exposed
+
+  endpoint:
+    health:
+      show-details: always
+
+
+
+# -------- RESILIENCE4J CONFIG ----------
+
+resilience4j:
+
+  circuitbreaker:
+    instances:
+      wellnessResourceCB:
+        registerHealthIndicator: true
+        event-consumer-buffer-size: 10
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 5s
+        permittedNumberOfCallsInHalfOpenState: 2
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        minimumNumberOfCalls: 3
+        recordExceptions:
+          - java.net.UnknownHostException
+          - java.net.SocketTimeoutException
+          - java.net.ConnectException
+          - org.springframework.web.client.ResourceAccessException
+          - org.springframework.web.client.HttpServerErrorException
+          - org.springframework.web.client.HttpClientErrorException
+
+
+# -------- WELLNESS SERVICE (DOCKER DNS) ----------
+
+wellness:
+  base-url: ${WELLNESS_BASE_URL:http://wellness-resource-service:9090}
+
+
+# -------- LOGGING ----------
+
+logging:
+  level:
+    io.github.resilience4j.circuitbreaker: DEBUG
+    org.springframework.web.client.RestTemplate: DEBUG

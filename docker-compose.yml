@@ -1,0 +1,234 @@
+#-----------------------------------
+# Command to run this compose file:
+# docker compose -p student-wellness -f docker-compose.yml up -d
+# docker compose -p student-wellness -f docker-compose.yml up -d --build
+#-----------------------------------
+services:
+  wellness-resource-service:
+    image: wellness-resource-service
+    build:
+      context: ./wellness-resource-service
+      dockerfile: ./Dockerfile
+    container_name: wellness-resource-service
+    ports:
+      - "9090:9090"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-wellness-resource:5432/wellness_resource_service
+      - SPRING_DATASOURCE_USERNAME=admin
+      - SPRING_DATASOURCE_PASSWORD=password
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=none
+      - SPRING_REDIS_HOST=redis
+      - SPRING_REDIS_PORT=6379
+    depends_on:
+      - postgres-wellness-resource
+      - redis
+    restart: on-failure
+    networks:
+      - spring
+
+  postgres-wellness-resource:
+    image: postgres:16
+    container_name: postgres-wellness-resource
+    environment:
+      POSTGRES_DB: wellness_resource_service
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./docker/integrated/postgres/data/resource:/var/lib/postgresql/data
+      - ./docker/integrated/postgres/service/init/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - spring
+
+  pgadmin-wellness-resource:
+    image: dpage/pgadmin4:9.2
+    container_name: pgadmin-wellness
+    environment:
+      PGADMIN_DEFAULT_EMAIL: user@domain.ca
+      PGADMIN_DEFAULT_PASSWORD: password
+    ports:
+      - "8888:80"
+    networks:
+      - spring
+
+  event-service:
+    image: event-service:dev
+    build:
+      context: .
+      dockerfile: event-service/Dockerfile
+    container_name: event-service
+    ports:
+      - "8083:8083"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/eventdb
+      - SPRING_DATASOURCE_USERNAME=admin
+      - SPRING_DATASOURCE_PASSWORD=password
+    depends_on:
+      - db
+      - kafka
+      - schema-registry
+    networks:
+      - spring
+
+  db:
+    image: postgres:16
+    container_name: postgres-db
+    environment:
+      POSTGRES_DB: eventdb
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    networks:
+      - spring
+
+  goal-tracking-service:
+    image: goal-tracking-service
+    build:
+      context: .
+      dockerfile: ./goal-tracking-service/Dockerfile
+    container_name: goal-tracking-service
+    ports:
+      - "8085:8085"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATA_MONGODB_URI=mongodb://mongo:27017/goalsdb
+      - WELLNESS_BASE_URL=http://wellness-resource-service:9090
+    depends_on:
+      - mongo
+      - wellness-resource-service
+      - kafka
+      - schema-registry
+    networks:
+      - spring
+
+  mongo:
+    image: mongo:7
+    container_name: mongo
+    ports:
+      - "27018:27017"
+    environment:
+      MONGO_INITDB_DATABASE: goalsdb
+    volumes:
+      - ./docker/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks:
+      - spring
+
+
+  postgres-keycloak:
+    image: postgres:16
+    container_name: postgres-keycloak
+    environment:
+      - POSTGRES_DB=keycloak
+      - POSTGRES_USER=keycloak
+      - POSTGRES_PASSWORD=password
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./docker/keycloak-db:/var/lib/postgresql/data
+    networks:
+      - spring
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0.1
+    container_name: keycloak
+    environment:
+      - KC_DB=postgres
+      - KC_DB_URL_HOST=postgres-keycloak
+      - KC_DB_URL_PORT=5432
+      - KC_DB_URL_DATABASE=keycloak
+      - KC_DB_USERNAME=keycloak
+      - KC_DB_PASSWORD=password
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=password
+    ports:
+      - "8081:8080"
+    command:
+      - start-dev
+    depends_on:
+      - postgres-keycloak
+    networks:
+      - spring
+
+  # ----------------------------
+
+  redis:
+    image: redis:7.2
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - spring
+
+
+  api-gateway:
+      image: api-gateway
+      build:
+        context: ./api-gateway
+        dockerfile: ./Dockerfile
+      container_name: api-gateway
+      ports:
+        - "9000:9000"
+      environment:
+        - SPRING_PROFILES_ACTIVE=docker
+        - SPRING_APPLICATION_JSON={"logging":{"level":{"root":"INFO","com.gbc.apigateway":"DEBUG"}}}
+      depends_on:
+        - goal-tracking-service
+        - event-service
+        - wellness-resource-service
+        - keycloak
+      networks:
+        - spring
+
+
+  # ----------------------------
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - spring
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - spring
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.5.0
+    container_name: schema-registry
+    depends_on:
+      - kafka
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: PLAINTEXT://kafka:9092
+    ports:
+      - "8082:8081"
+    networks:
+      - spring
+
+networks:
+  spring:
+    driver: bridge
+
+

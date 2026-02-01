@@ -1,0 +1,33 @@
+server:
+  port: 8085
+
+spring:
+  data:
+    mongodb:
+      uri: mongodb://127.0.0.1:27018/goalsdb
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 3000
+            readTimeout: 5000
+            loggerLevel: full
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+wellness:
+ 
+  base-url: ${WELLNESS_BASE_URL:http://localhost:9090}
+
+logging:
+  level:
+    org.springframework.cloud.openfeign: DEBUG
+    com.gbc.goaltrackingservice.client: DEBUG

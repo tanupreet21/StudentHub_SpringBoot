@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  test:
+    database:
+      replace: none
+
+  cache:
+    type: redis  # enables Redis caching
+
+  data:
+    redis:
+      host: localhost   # default, overridden by Testcontainers
+      port: 6379        # default, overridden by Testcontainers
+
+logging:
+  level:
+    org.hibernate.SQL: debug
+    org.springframework.data.redis: debug
+    org.springframework.cache: debug

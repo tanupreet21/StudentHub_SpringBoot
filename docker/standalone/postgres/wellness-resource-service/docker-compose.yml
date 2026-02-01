@@ -1,0 +1,27 @@
+#-----------------------------------
+# Command to run this compose file:
+## docker-compose -p local-postgres -f docker-compose.yml up -d
+#--------------------------------
+services:
+
+  postgres:
+    image: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=password
+    volumes:
+      - ./data:/var/lib/postgresql
+      - ./init/init.sql:/docker-entrypoint-initdb.d/init.sql
+    container_name: postgres
+
+  pgadmin:
+    image: dpage/pgadmin4:9.2
+    ports:
+      - "8888:80"
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=user@domain.ca
+      - PGADMIN_DEFAULT_PASSWORD=password
+    container_name: pgadmin
+
